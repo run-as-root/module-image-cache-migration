@@ -1,0 +1,16 @@
+{
+	"name" : "run-as-root/module-image-cache-migration",
+	"description" : "Moves the catalog image cache directories to the new Magento 2.4.9 hashes",
+	"require" : {
+	},
+	"type" : "magento2-module",
+	"version" : "1.0.0",
+	"autoload" : {
+		"files" : [
+			"registration.php"
+		],
+		"psr-4" : {
+			"RunAsRoot\\ImageCacheMigration\\" : ""
+		}
+	}
+}
