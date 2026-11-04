@@ -1,52 +1,36 @@
----
-title: Run As Root Image Cache Migration
-keywords: catalog, product, media, image cache, upgrade
-module_name: RunAsRoot_ImageCacheMigration
----
-
 # Image Cache Migration
 
-## Overview
+Magento 2.4.9 changes resized product image hashes from HMAC-MD5 (using the encryption key) to plain MD5. This gives existing images new URLs and forces Magento to regenerate them.
 
-Since Magento 2.4.9 the hash in the URLs of the resized catalog images (`media/catalog/product/cache/<hash>/...`)
-is a plain `md5` of the image parameters. Before it was an HMAC (`md5`) of the same parameters with the encryption key
-(`crypt/key` of `app/etc/env.php`). After the upgrade all the images get new URLs, and the images generated earlier
-have to be generated once again.
+This module renames existing cache directories to the new hashes and leaves relative symlinks at the old paths. Migrated images do not need to be regenerated, and both URLs keep working—including those in older emails.
 
-The module provides a command which renames the old cache directories to the new hashes and leaves symlinks with
-the old names. The images are not generated again, and both the old and the new URLs keep working.
+## Installation
 
-## Technical Specification
-
-### Console command
-
-```
-bin/magento run-as-root:image-cache:migrate-hashes [--dry-run]
+```bash
+composer require run-as-root/module-image-cache-migration
 ```
 
-Run the command once after the deployment of the upgrade, on an environment with the same `crypt/key` as before
-the upgrade. `--dry-run` only shows what would be changed. The command can be safely run several times.
+## Usage
 
-The old hashes can't be converted into the new ones, so the command calculates both hashes for all the images
-of the `view.xml` files of the themes of every store and processes the cache directories with these names:
+Run **immediately after deploying the Magento upgrade**, using the same `crypt/key` as before the upgrade:
 
-- the old directory is renamed to the new hash and a **relative** symlink with the old name is created,
-- if the directory with the new hash already exists (the images were generated after the deployment), it is deleted
-  with all its content and replaced with the old directory, so no images are generated again,
-- the old names that are already symlinks are skipped,
-- the directories not matching any image of `view.xml` (images with the sizes set in the code) are left untouched,
-  Magento generates them again on demand.
+```bash
+bin/magento run-as-root:image-cache:migrate-hashes
+```
 
-The symlinks have no effect on Magento: `Flush Catalog Images Cache` deletes the directories with the symlinks.
-The web server has to follow the symlinks (`disable_symlinks` of nginx must not be enabled for the media directory).
-The old symlinks can be deleted at any time, for example, when the old URLs are not requested anymore.
+Add `--dry-run` to preview changes. The command is safe to run multiple times.
 
-### Classes
+## Migration behavior
 
-#### `\RunAsRoot\ImageCacheMigration\Model\HashMapBuilder`
+The command calculates old and new hashes from the `view.xml` image definitions of the themes used by every store.
 
-Builds the map of the old hashes to the new ones from the image parameters of `view.xml`.
+- Renames old cache directories and creates relative symlinks at their original paths.
+- If a new cache directory already exists, deletes it and its contents before replacing it with the old directory.
+- Skips old paths that are already symlinks.
+- Leaves unmatched directories untouched, including images with dimensions defined directly in code. Magento regenerates these on demand.
 
-#### `\RunAsRoot\ImageCacheMigration\Model\CacheDirectoryMigrator`
+## Notes
 
-Renames the cache directories and creates the symlinks.
+- The web server must allow symlinks in the media directory.
+- **Flush Catalog Images Cache** removes both cache directories and symlinks, so old URLs may stop working.
+- Old symlinks can be removed when the old URLs are no longer needed.
